@@ -1,0 +1,45 @@
+# =============================================================================
+# Docker Compose Override for Development
+# =============================================================================
+
+
+services:
+  reranker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    container_name: llm-reranker-dev
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      - HOST=0.0.0.0
+      - PORT=8000
+      - LOG_LEVEL=DEBUG
+      - DEBUG=true
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      - RERANK_MODEL=${RERANK_MODEL:-qwen3}
+      - CACHE_ENABLED=false
+    volumes:
+      - ./app:/app/app
+      - ./.env:/app/.env
+    command: >
+      uvicorn app.main:app
+      --host 0.0.0.0
+      --port 8000
+      --reload
+      --reload-dir /app/app
+      --log-level debug
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; r = httpx.get('http://localhost:8000/health'); r.raise_for_status()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    networks:
+      - reranker-network
+
+networks:
+  reranker-network:
+    driver: bridge
